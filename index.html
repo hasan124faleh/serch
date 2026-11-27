@@ -33,38 +33,41 @@
       background: var(--bg);
       color: var(--text);
       margin: 0;
-      padding: 16px;
+      padding: 12px;
       transition: background 0.2s, color 0.2s;
     }
     .card {
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 16px;
-      padding: 16px;
+      padding: 14px;
       box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
-      margin-bottom: 14px;
+      margin-bottom: 12px;
     }
     .top-bar {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      margin-bottom: 12px;
-      flex-wrap: wrap;
+      margin-bottom: 10px;
     }
     h2 {
       margin: 0;
-      font-size: 18px;
+      font-size: 16px;
     }
     .meta-info {
-      font-size: 13px;
+      font-size: 12px;
       color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 55%;
     }
     .search-input {
       width: 100%;
       box-sizing: border-box;
-      padding: 14px 16px;
-      font-size: 18px;
+      padding: 12px 14px;
+      font-size: 17px;
       font-family: inherit;
       color: var(--text);
       background: var(--bg);
@@ -75,32 +78,39 @@
       outline: none;
       border-color: var(--primary);
     }
+    /* سطر واحد متناسق لجميع الأزرار والأيقونات على شاشة الهاتف */
     .controls-row {
       display: flex;
       align-items: center;
-      gap: 8px;
+      justify-content: space-between;
+      gap: 6px;
       margin-top: 10px;
-      flex-wrap: wrap;
+      width: 100%;
+      flex-wrap: nowrap;
     }
     button, .icon-btn {
       font-family: inherit;
       border: none;
-      border-radius: 12px;
+      border-radius: 11px;
       cursor: pointer;
       font-weight: 700;
-      transition: transform 0.08s, opacity 0.15s, background 0.15s;
+      transition: transform 0.08s, background 0.15s;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 6px;
+      gap: 4px;
+      height: 42px;
+      box-sizing: border-box;
+      white-space: nowrap;
     }
     button:active, .icon-btn:active {
-      transform: scale(0.98);
+      transform: scale(0.97);
     }
     .btn-mic {
-      flex: 1 1 140px;
-      padding: 13px 14px;
-      font-size: 15px;
+      flex: 1 1 auto;
+      min-width: 0;
+      padding: 0 10px;
+      font-size: 14px;
       background: var(--primary);
       color: #fff;
     }
@@ -108,8 +118,9 @@
       background: var(--primary-hover);
     }
     .btn-delay {
-      padding: 13px 12px;
-      font-size: 14px;
+      flex: 0 0 auto;
+      padding: 0 9px;
+      font-size: 13px;
       background: var(--soft);
       color: var(--text);
       border: 1px solid var(--border);
@@ -124,42 +135,25 @@
       color: #fde68a;
       border-color: #b45309;
     }
-    .icon-btn {
-      width: 46px;
-      height: 46px;
-      padding: 0;
-      font-size: 19px;
+    .btn-clear {
+      flex: 0 0 auto;
+      padding: 0 9px;
+      font-size: 12px;
       background: var(--soft);
       color: var(--text);
       border: 1px solid var(--border);
-      flex-shrink: 0;
     }
-    .btn-clear {
-      padding: 13px 12px;
-      font-size: 14px;
+    .icon-btn {
+      flex: 0 0 40px;
+      width: 40px;
+      padding: 0;
+      font-size: 17px;
       background: var(--soft);
       color: var(--text);
       border: 1px solid var(--border);
     }
     #excelFile {
       display: none;
-    }
-    .status {
-      margin-top: 12px;
-      padding: 12px;
-      border-radius: 12px;
-      font-size: 16px;
-      font-weight: 700;
-      text-align: center;
-      background: var(--soft);
-    }
-    .found {
-      background: #fef08a;
-      color: #854d0e;
-    }
-    .not-found {
-      background: #fee2e2;
-      color: #991b1b;
     }
     table {
       width: 100%;
@@ -168,7 +162,7 @@
     }
     th, td {
       border: 1px solid var(--border);
-      padding: 10px;
+      padding: 9px;
       text-align: right;
       font-size: 15px;
     }
@@ -183,7 +177,7 @@
   <div class="card">
     <div class="top-bar">
       <h2>فرز الأسماء بالصوت</h2>
-      <div class="meta-info" id="countInfo">لم يتم تحميل ملف بعد</div>
+      <div class="meta-info" id="countInfo">لم يُحمّل ملف</div>
     </div>
 
     <input
@@ -214,8 +208,6 @@
         🌓
       </button>
     </div>
-
-    <div id="statusBox" class="status">جاهز — ارفع ملف الإكسل من أيقونة 📁 ثم ابدأ</div>
   </div>
 
   <div class="card">
@@ -223,7 +215,7 @@
     <table id="namesTable">
       <thead>
         <tr>
-          <th style="width: 60px;">#</th>
+          <th style="width: 50px;">#</th>
           <th>الاسم</th>
         </tr>
       </thead>
@@ -235,18 +227,16 @@
     let namesList = [];
     let timer = null;
 
-    // خيارات الانتظار: 3000ms، 2000ms، 1000ms، أو 0 (إلغاء الانتظار = بحث فوري)
     const delayModes = [
       { ms: 3000, label: '⏱️ 3 ث' },
       { ms: 2000, label: '⏱️ 2 ث' },
       { ms: 1000, label: '⏱️ 1 ث' },
-      { ms: 0,    label: '⚡ فوري (بدون انتظار)' }
+      { ms: 0,    label: '⚡ فوري' }
     ];
     let delayIndex = 0;
 
     const fileInput = document.getElementById('excelFile');
     const searchBox = document.getElementById('searchBox');
-    const statusBox = document.getElementById('statusBox');
     const tbody = document.querySelector('#namesTable tbody');
     const countInfo = document.getElementById('countInfo');
     const micBtn = document.getElementById('micBtn');
@@ -264,14 +254,6 @@
       delayIndex = (delayIndex + 1) % delayModes.length;
       updateDelayButtonUI();
       clearTimeout(timer);
-
-      const mode = delayModes[delayIndex];
-      statusBox.className = 'status';
-      statusBox.textContent =
-        mode.ms === 0
-          ? 'تم إلغاء الانتظار (البحث فوري)'
-          : `تم ضبط الانتظار على ${mode.ms / 1000} ثانية`;
-
       if (searchBox.value.trim()) {
         scheduleSearch();
       }
@@ -319,9 +301,7 @@
           tbody.appendChild(tr);
         });
 
-        countInfo.textContent = `تم تحميل ${namesList.length} اسم (${file.name})`;
-        statusBox.className = 'status';
-        statusBox.textContent = 'تم تحميل الملف بنجاح — جاهز للبحث';
+        countInfo.textContent = `${namesList.length} اسم`;
         searchBox.focus();
       };
       reader.readAsBinaryString(file);
@@ -338,12 +318,8 @@
         const row = document.getElementById('row-' + foundIndex);
         row.classList.add('matched');
         row.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        statusBox.className = 'status found';
-        statusBox.textContent = `موجود: ${namesList[foundIndex]}`;
         speak('Yes');
       } else {
-        statusBox.className = 'status not-found';
-        statusBox.textContent = `غير موجود: ${raw}`;
         speak('No');
       }
 
@@ -362,8 +338,6 @@
       if (ms === 0) {
         runSearch();
       } else {
-        statusBox.className = 'status';
-        statusBox.textContent = `انتظار ${ms / 1000} ثانية...`;
         timer = setTimeout(runSearch, ms);
       }
     }
@@ -377,20 +351,23 @@
       recognition.interimResults = false;
 
       micBtn.addEventListener('click', () => {
-        statusBox.className = 'status';
-        statusBox.textContent = 'تحدث الآن...';
+        micBtn.textContent = '🎙️ استماع...';
         recognition.start();
       });
 
       recognition.onresult = (event) => {
         const spoken = event.results[0][0].transcript;
         searchBox.value = spoken;
+        micBtn.textContent = '🎤 نطق الاسم';
         scheduleSearch();
       };
 
       recognition.onerror = () => {
-        statusBox.className = 'status';
-        statusBox.textContent = 'تعذر التقاط الصوت، حاول مرة أخرى';
+        micBtn.textContent = '🎤 نطق الاسم';
+      };
+
+      recognition.onend = () => {
+        micBtn.textContent = '🎤 نطق الاسم';
       };
     } else {
       micBtn.style.display = 'none';
@@ -398,8 +375,6 @@
 
     resetBtn.addEventListener('click', () => {
       document.querySelectorAll('tr.matched').forEach(tr => tr.classList.remove('matched'));
-      statusBox.className = 'status';
-      statusBox.textContent = 'تم مسح التلوين';
     });
 
     updateDelayButtonUI();
