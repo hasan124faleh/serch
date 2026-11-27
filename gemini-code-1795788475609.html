@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>فرز الأسماء بالصوت</title>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+  <style>
+    body {
+      font-family: Tahoma, Arial, sans-serif;
+      background: #f5f7fa;
+      margin: 0;
+      padding: 16px;
+      color: #1f2937;
+    }
+    .card {
+      background: #fff;
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.06);
+      margin-bottom: 14px;
+    }
+    h2 { margin: 0 0 12px; font-size: 18px; }
+    input[type="file"], input[type="text"] {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 14px;
+      font-size: 18px;
+      border: 2px solid #cbd5e1;
+      border-radius: 10px;
+      margin-top: 8px;
+    }
+    input[type="text"]:focus {
+      outline: none;
+      border-color: #2563eb;
+    }
+    .row {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    button {
+      flex: 1;
+      padding: 14px;
+      font-size: 16px;
+      font-weight: bold;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    .btn-mic { background: #2563eb; color: #fff; }
+    .btn-clear { background: #e2e8f0; color: #1e293b; }
+    .status {
+      margin-top: 12px;
+      padding: 12px;
+      border-radius: 10px;
+      font-size: 17px;
+      font-weight: bold;
+      text-align: center;
+      background: #f1f5f9;
+    }
+    .found { background: #fef08a; color: #854d0e; }
+    .not-found { background: #fee2e2; color: #991b1b; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 8px;
+    }
+    td, th {
+      border: 1px solid #e2e8f0;
+      padding: 10px;
+      text-align: right;
+      font-size: 16px;
+    }
+    tr.matched { background: #fef08a; font-weight: bold; }
+  </style>
+</head>
+<body>
+
+  <div class="card">
+    <h2>1. اختر ملف الإكسل (الأسماء في العمود A)</h2>
+    <input type="file" id="excelFile" accept=".xlsx,.xls,.xlsm,.csv" />
+    <div id="countInfo" style="margin-top:8px;color:#475569;font-size:14px;">لم يتم تحميل ملف بعد</div>
+  </div>
+
+  <div class="card">
+    <h2>2. انطق الاسم أو اكتبه (يبحث بعد 3 ثوانٍ تلقائياً)</h2>
+    <input type="text" id="searchBox" placeholder="اضغط الميكروفون أو انطق هنا..." autocomplete="off" />
+    <div class="row">
+      <button class="btn-mic" id="micBtn">🎤 نطق الاسم</button>
+      <button class="btn-clear" id="resetBtn">مسح التلوين</button>
+    </div>
+    <div id="statusBox" class="status">جاهز للبحث</div>
+  </div>
+
+  <div class="card">
+    <h2>قائمة الأسماء</h2>
+    <table id="namesTable">
+      <thead><tr><th>#</th><th>الاسم</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <script>
+    let namesList = [];
+    let timer = null;
+
+    const fileInput = document.getElementById('excelFile');
+    const searchBox = document.getElementById('searchBox');
+    const statusBox = document.getElementById('statusBox');
+    const tbody = document.querySelector('#namesTable tbody');
+    const countInfo = document.getElementById('countInfo');
+    const micBtn = document.getElementById('micBtn');
+    const resetBtn = document.getElementById('resetBtn');
+
+    function speak(text) {
+      window.speechSynthesis.cancel();
+      const msg = new SpeechSynthesisUtterance(text);
+      msg.lang = 'en-US';
+      msg.rate = 1;
+      window.speechSynthesis.speak(msg);
+    }
+
+    function normalizeArabic(str) {
+      return str
+        .replace(/[أإآ]/g, 'ا')
+        .replace(/ة/g, 'ه')
+        .replace(/ى/g, 'ي')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    fileInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (evt) => {
+        const wb = XLSX.read(evt.target.result, { type: 'binary' });
+        const sheet = wb.Sheets[wb.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+        namesList = rows
+          .map(r => (r[0] !== undefined && r[0] !== null ? String(r[0]).trim() : ''))
+          .filter(v => v !== '');
+
+        tbody.innerHTML = '';
+        namesList.forEach((name, idx) => {
+          const tr = document.createElement('tr');
+          tr.id = 'row-' + idx;
+          tr.innerHTML = `<td>${idx + 1}</td><td>${name}</td>`;
+          tbody.appendChild(tr);
+        });
+        countInfo.textContent = `تم تحميل ${namesList.length} اسم بنجاح`;
+        searchBox.focus();
+      };
+      reader.readAsBinaryString(file);
+    });
+
+    function runSearch() {
+      const raw = searchBox.value.trim();
+      if (!raw) return;
+
+      const query = normalizeArabic(raw);
+      const foundIndex = namesList.findIndex(n => normalizeArabic(n).includes(query));
+
+      if (foundIndex !== -1) {
+        const row = document.getElementById('row-' + foundIndex);
+        row.classList.add('matched');
+        row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        statusBox.className = 'status found';
+        statusBox.textContent = `موجود: ${namesList[foundIndex]}`;
+        speak('Yes');
+      } else {
+        statusBox.className = 'status not-found';
+        statusBox.textContent = `غير موجود: ${raw}`;
+        speak('No');
+      }
+
+      setTimeout(() => {
+        searchBox.value = '';
+        searchBox.focus();
+      }, 900);
+    }
+
+    searchBox.addEventListener('input', () => {
+      clearTimeout(timer);
+      if (!searchBox.value.trim()) return;
+      statusBox.className = 'status';
+      statusBox.textContent = 'انتظار 3 ثوانٍ...';
+      timer = setTimeout(runSearch, 3000);
+    });
+
+    // زر الميكروفون المدمج في المتصفح
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (SpeechRecognition) {
+      const recognition = new SpeechRecognition();
+      recognition.lang = 'ar-IQ';
+      recognition.interimResults = false;
+
+      micBtn.addEventListener('click', () => {
+        statusBox.className = 'status';
+        statusBox.textContent = 'تحدث الآن...';
+        recognition.start();
+      });
+
+      recognition.onresult = (event) => {
+        const spoken = event.results[0][0].transcript;
+        searchBox.value = spoken;
+        searchBox.dispatchEvent(new Event('input'));
+      };
+
+      recognition.onerror = () => {
+        statusBox.textContent = 'تعذر التقاط الصوت، حاول مرة أخرى';
+      };
+    } else {
+      micBtn.style.display = 'none';
+    }
+
+    resetBtn.addEventListener('click', () => {
+      document.querySelectorAll('tr.matched').forEach(tr => tr.classList.remove('matched'));
+      statusBox.className = 'status';
+      statusBox.textContent = 'تم مسح التلوين';
+    });
+  </script>
+</body>
+</html>
